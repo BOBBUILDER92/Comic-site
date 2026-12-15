@@ -229,14 +229,13 @@ function toggleBookmark(id) {
   localStorage.setItem('sv_bookmarks', JSON.stringify(b));
   openSeries(id);
 }
-
+ 
 function shareCurrent() {
   const url = window.location.href;
   if (navigator.share) navigator.share({ title: activeSeries?.title || 'StoryVerse', url });
   else { navigator.clipboard.writeText(url); alert('Link copied! Share it with your friends.'); }
 }
 
-async function openChapter(index) {
   activeChapter = activeChapters[index];
   if (!activeChapter) return;
   showView('reader');
@@ -267,6 +266,7 @@ async function openChapter(index) {
     comicBox.classList.add('hidden'); novelBox.classList.remove('hidden'); novelCtrls.classList.remove('hidden');
     novelBox.textContent = activeChapter.content_text || '';
   }
+
   loadComments();
 }
 function changeFontSize(d) { readerFontSize = Math.min(28, Math.max(14, readerFontSize + d)); document.getElementById('novel-text').style.fontSize = readerFontSize + 'px'; }
