@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StoryVerse — Comics & Novels</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body { background-color: #0b0f19; color: #e2e8f0; font-family: system-ui, -apple-system, sans-serif; }
+    .glass { background: #131a2a; border: 1px solid #1e293b; }
+    .hide-scroll::-webkit-scrollbar { display: none; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- TOP NAVBAR -->
+  <header class="sticky top-0 z-40 glass border-b border-slate-800 px-4 py-3">
+    <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-4">
+        <button onclick="showView('home')" class="text-xl font-extrabold tracking-tight text-indigo-400 flex items-center gap-2">
+          <span>📖</span> <span id="site-title">StoryVerse</span>
+        </button>
+        <nav class="hidden sm:flex gap-3 text-sm font-medium text-slate-300">
+          <button onclick="filterHome('all')" class="hover:text-white">All</button>
+          <button onclick="filterHome('comic')" class="hover:text-white">Comics</button>
+          <button onclick="filterHome('novel')" class="hover:text-white">Novels</button>
+        </nav>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="btn-submit" onclick="showView('submit')" class="hidden bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold px-3 py-1.5 rounded-lg">
+          + Submit Story
+        </button>
+        <button id="btn-admin" onclick="showView('admin')" class="hidden bg-amber-600 hover:bg-amber-500 text-white text-xs sm:text-sm font-semibold px-3 py-1.5 rounded-lg">
+          🛡️ Admin
+        </button>
+        <button id="btn-login" onclick="signInGoogle()" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-semibold px-3.5 py-1.5 rounded-lg">
+          Sign in with Google
+        </button>
+        <div id="user-badge" class="hidden flex items-center gap-2 bg-slate-800 px-2.5 py-1 rounded-lg text-xs">
+          <span id="user-name" class="font-medium max-w-[100px] truncate"></span>
+          <button onclick="signOut()" class="text-rose-400 hover:underline">Logout</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- BANNED BANNER -->
+  <div id="banned-banner" class="hidden bg-rose-900/80 border-b border-rose-600 text-rose-100 text-center text-sm py-2 px-4">
+    Your account has been restricted from posting or commenting due to policy violations.
+  </div>
+
+  <!-- MAIN CONTAINER -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 py-6">
+
+    <!-- 1. HOME VIEW -->
+    <section id="view-home">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+        <div class="flex gap-2">
+          <button onclick="filterHome('all')" class="px-3 py-1.5 rounded-lg text-sm font-medium bg-indigo-600 text-white" id="tab-all">All</button>
+          <button onclick="filterHome('comic')" class="px-3 py-1.5 rounded-lg text-sm font-medium bg-slate-800 text-slate-300" id="tab-comic">Comics</button>
+          <button onclick="filterHome('novel')" class="px-3 py-1.5 rounded-lg text-sm font-medium bg-slate-800 text-slate-300" id="tab-novel">Novels</button>
+        </div>
+        <input id="search-input" oninput="renderSeriesGrid()" type="text" placeholder="Search title or genre..." class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-sm w-full sm:w-64 focus:outline-none focus:border-indigo-500" />
+      </div>
+
+      <!-- Future Ad / Support Placeholder (Hidden until you want it) -->
+      <div id="future-monetization-slot" class="hidden mb-6 p-4 rounded-xl border border-dashed border-slate-700 text-center text-xs text-slate-500"></div>
+
+      <div id="series-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+        <p class="text-slate-400 col-span-full text-center py-12">Loading library...</p>
+      </div>
+    </section>
+
+    <!-- 2. SERIES DETAIL VIEW -->
+    <section id="view-series" class="hidden">
+      <button onclick="showView('home')" class="text-sm text-indigo-400 hover:underline mb-4 inline-block">← Back to Library</button>
+      <div id="series-header" class="glass rounded-2xl p-5 flex flex-col sm:flex-row gap-5 mb-6"></div>
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-lg font-bold">Chapters</h3>
+        <button id="btn-add-chapter" onclick="openAddChapterModal()" class="hidden bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">+ Add Chapter</button>
+      </div>
+      <div id="chapters-list" class="space-y-2"></div>
+    </section>
+
+    <!-- 3. CHAPTER READER VIEW -->
+    <section id="view-reader" class="hidden max-w-3xl mx-auto">
+      <div class="flex items-center justify-between gap-2 mb-4">
+        <button id="reader-back-btn" class="text-sm text-indigo-400 hover:underline">← Back to Series</button>
+        <div id="novel-controls" class="hidden flex items-center gap-2 text-xs">
+          <button onclick="changeFontSize(-2)" class="bg-slate-800 px-2.5 py-1 rounded">A-</button>
+          <button onclick="changeFontSize(2)" class="bg-slate-800 px-2.5 py-1 rounded">A+</button>
+          <button onclick="toggleReaderTheme()" class="bg-slate-800 px-2.5 py-1 rounded">Theme</button>
+        </div>
+      </div>
+
+      <h2 id="reader-title" class="text-xl sm:text-2xl font-bold mb-4"></h2>
+
+      <!-- Comic Pages Container -->
+      <div id="comic-pages" class="space-y-1 bg-black rounded-xl overflow-hidden"></div>
+
+      <!-- Novel Text Container -->
+      <div id="novel-text" class="hidden rounded-xl p-6 leading-relaxed whitespace-pre-wrap bg-slate-900 text-slate-200" style="font-size: 18px;"></div>
+
+      <!-- Prev / Next & Like -->
+      <div class="flex items-center justify-between my-6 glass p-3 rounded-xl">
+        <button id="btn-prev-ch" class="px-3 py-1.5 bg-slate-800 rounded-lg text-sm disabled:opacity-40">← Previous</button>
+        <button onclick="likeCurrentChapter()" class="px-4 py-1.5 bg-pink-600/20 border border-pink-500/40 text-pink-300 rounded-lg text-sm font-semibold">
+          ❤️ Like (<span id="reader-likes">0</span>)
+        </button>
+        <button id="btn-next-ch" class="px-3 py-1.5 bg-slate-800 rounded-lg text-sm disabled:opacity-40">Next →</button>
+      </div>
+
+      <!-- COMMENTS SECTION -->
+      <div class="glass rounded-2xl p-5 mt-6">
+        <h3 class="text-lg font-bold mb-2">Reader Comments</h3>
+        <div class="bg-amber-950/50 border border-amber-700/50 rounded-lg p-3 text-xs text-amber-200 mb-4">
+          <strong>Strict Community Policy:</strong> Religious, political, discriminatory, derogatory, or vulgar comments are strictly prohibited and result in an immediate permanent ban.
+        </div>
+
+        <div id="comment-login-prompt" class="text-center py-4 bg-slate-900/60 rounded-xl mb-4">
+          <p class="text-sm text-slate-300 mb-2">Sign in with Google to join the discussion.</p>
+          <button onclick="signInGoogle()" class="bg-indigo-600 text-white text-xs font-semibold px-4 py-2 rounded-lg">Sign in with Google</button>
+        </div>
+
+        <form id="comment-form" onsubmit="postComment(event)" class="hidden mb-5">
+          <textarea id="comment-input" rows="3" required placeholder="Write a respectful comment..." class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-sm focus:outline-none focus:border-indigo-500"></textarea>
+          <div class="flex justify-end mt-2">
+            <button type="submit" class="bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold px-4 py-2 rounded-lg">Post Comment</button>
+          </div>
+        </form>
+
+        <div id="comments-list" class="space-y-3"></div>
+      </div>
+    </section>
+
+    <!-- 4. SUBMIT NEW SERIES / CHAPTER VIEW -->
+    <section id="view-submit" class="hidden max-w-xl mx-auto glass rounded-2xl p-6">
+      <button onclick="showView('home')" class="text-sm text-indigo-400 hover:underline mb-3 inline-block">← Cancel</button>
+      <h2 class="text-xl font-bold mb-1">Publish New Comic or Novel</h2>
+      <p class="text-xs text-slate-400 mb-4">Community submissions are reviewed by an Admin before going live.</p>
+
+      <form onsubmit="submitNewSeries(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold mb-1">Type</label>
+          <select id="new-type" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-sm">
+            <option value="comic">Comic (Images)</option>
+            <option value="novel">Novel (Text)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1">Title</label>
+          <input id="new-title" required type="text" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1">Genre (e.g., Romance, Fantasy, Action)</label>
+          <input id="new-genre" required type="text" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1">Summary / Description</label>
+          <textarea id="new-desc" rows="3" required class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-sm"></textarea>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold mb-1">Cover Image</label>
+          <input id="new-cover" required type="file" accept="image/*" class="w-full text-xs text-slate-300" />
+        </div>
+        <label class="flex items-start gap-2 text-xs text-slate-300 bg-slate-900 p-3 rounded-lg">
+          <input type="checkbox" required class="mt-0.5" />
+          <span>I confirm this is original content I have rights to share, contains zero 18+/NSFW material, and follows all community rules.</span>
+        </label>
+        <button id="btn-save-series" type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-2.5 rounded-lg text-sm">Submit Series</button>
+      </form>
+    </section>
+
+    <!-- 5. ADD CHAPTER VIEW -->
+    <section id="view-add-chapter" class="hidden max-w-xl mx-auto glass rounded-2xl p-6">
+      <button onclick="showView('series')" class="text-sm text-indigo-400 hover:underline mb-3 inline-block">← Back</button>
+      <h2 class="text-xl font-bold mb-4">Upload Chapter to <span id="ch-series-name" class="text-indigo-400"></span></h2>
+
+      <form onsubmit="submitNewChapter(event)" class="space-y-4">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold mb-1">Chapter Number</label>
+            <input id="ch-num" type="number" step="0.1" required placeholder="1" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold mb-1">Chapter Title</label>
+            <input id="ch-title" type="text" required placeholder="The Beginning" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-sm" />
+          </div>
+        </div>
+
+        <div id="ch-comic-input">
+          <label class="block text-xs font-semibold mb-1">Select Comic Pages (in order)</label>
+          <input id="ch-files" type="file" accept="image/*" multiple class="w-full text-xs text-slate-300" />
+          <p class="text-[11px] text-slate-400 mt-1">Images are automatically compressed to save storage.</p>
+        </div>
+
+        <div id="ch-novel-input" class="hidden">
+          <label class="block text-xs font-semibold mb-1">Chapter Text</label>
+          <textarea id="ch-text" rows="10" placeholder="Paste or write your novel chapter here..." class="w-full bg-slate-900 border border-slate-700 rounded-lg p-3 text-sm"></textarea>
+        </div>
+
+        <label class="flex items-start gap-2 text-xs text-slate-300 bg-slate-900 p-3 rounded-lg">
+          <input type="checkbox" required class="mt-0.5" />
+          <span>I confirm this chapter contains no copyrighted piracy or 18+ content.</span>
+        </label>
+
+        <button id="btn-save-ch" type="submit" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-semibold py-2.5 rounded-lg text-sm">Upload Chapter</button>
+      </form>
+    </section>
+
+    <!-- 6. ADMIN DASHBOARD -->
+    <section id="view-admin" class="hidden space-y-6">
+      <div class="flex items-center justify-between">
+        <h2 class="text-2xl font-bold text-amber-400">🛡️ Admin Control Center</h2>
+        <button onclick="showView('home')" class="text-sm text-slate-400 hover:text-white">Exit Admin</button>
+      </div>
+
+      <!-- Pending Approvals -->
+      <div class="glass rounded-2xl p-5">
+        <h3 class="font-bold text-lg mb-3">⏳ Pending Content Approvals</h3>
+        <div id="admin-pending-list" class="space-y-3 text-sm"></div>
+      </div>
+
+      <!-- User Reports -->
+      <div class="glass rounded-2xl p-5">
+        <h3 class="font-bold text-lg mb-3">🚩 User Reports</h3>
+        <div id="admin-reports-list" class="space-y-3 text-sm"></div>
+      </div>
+
+      <!-- Manage Co-Admin & Banned Users -->
+      <div class="grid md:grid-cols-2 gap-6">
+        <div class="glass rounded-2xl p-5">
+          <h3 class="font-bold text-lg mb-2">👑 Admins Team</h3>
+          <form onsubmit="addAdmin(event)" class="flex gap-2 mb-3">
+            <input id="new-admin-email" type="email" required placeholder="coadmin@gmail.com" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-sm" />
+            <button type="submit" class="bg-amber-600 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">Add Admin</button>
+          </form>
+          <div id="admin-team-list" class="space-y-2 text-xs"></div>
+        </div>
+
+        <div class="glass rounded-2xl p-5">
+          <h3 class="font-bold text-lg mb-2">🚫 Blocked / Banned Users</h3>
+          <form onsubmit="banUserManual(event)" class="flex gap-2 mb-3">
+            <input id="ban-email-input" type="email" required placeholder="violator@gmail.com" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-sm" />
+            <button type="submit" class="bg-rose-600 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">Block</button>
+          </form>
+          <div id="admin-banned-list" class="space-y-2 text-xs"></div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="border-t border-slate-800 py-6 text-center text-xs text-slate-500">
+    All stories belong to their respective creators. Strict zero-tolerance policy for hate speech, religious/political attacks, vulgarity, and 18+ content.
+  </footer>
+
+  <script>
+    // SUPABASE CONNECTION
+    const SUPABASE_URL = 'https://gylrkzmikhyvqlpfnkux.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_hTpxjUKxVgglof5aWocZZQ_xZxuVFPR';
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    let currentUser = null;
+    let isAdminUser = false;
+    let isBannedUser = false;
+    let allSeries = [];
+    let currentFilter = 'all';
+    let activeSeries = null;
+    let activeChapters = [];
+    let activeChapter = null;
+    let readerFontSize = 18;
+    let readerLight = false;
+
+    // Profanity & Hate Filter
+    const BANNED_WORDS = ['fuck', 'shit', 'bitch', 'asshole', 'bastard', 'slut', 'whore', 'porn', 'xxx', 'nude', 'rape', 'kafir', 'jihadi', 'terrorist', 'chutiya', 'madarchod', 'bhenchod', 'harami', 'randi'];
+
+    function containsProhibitedText(text) {
+      const lower = text.toLowerCase();
+      return BANNED_WORDS.some(w => new RegExp(`\\b${w}\\b`, 'i').test(lower));
+    }
+
+    // AUTH INIT
+    async function init() {
+      const { data: { session } } = await db.auth.getSession();
+      await handleUserChange(session?.user || null);
+      db.auth.onAuthStateChange((_event, session) => handleUserChange(session?.user || null));
+      await loadSeries();
+    }
+
+    async function handleUserChange(user) {
+      currentUser = user;
+      isAdminUser = false;
+      isBannedUser = false;
+
+      if (user) {
+        document.getElementById('btn-login').classList.add('hidden');
+        document.getElementById('user-badge').classList.remove('hidden');
+        document.getElementById('user-name').textContent = user.user_metadata?.full_name || user.email;
+
+        const { data: adminRow } = await db.from('admins').select('email').eq('email', user.email).maybeSingle();
+        if (adminRow) isAdminUser = true;
+
+        const { data: banRow } = await db.from('banned_users').select('email').eq('email', user.email).maybeSingle();
+        if (banRow) isBannedUser = true;
+
+        document.getElementById('btn-admin').classList.toggle('hidden', !isAdminUser);
+        document.getElementById('btn-submit').classList.toggle('hidden', isBannedUser);
+        document.getElementById('banned-banner').classList.toggle('hidden', !isBannedUser);
+        document.getElementById('comment-login-prompt').classList.add('hidden');
+        document.getElementById('comment-form').classList.toggle('hidden', isBannedUser);
+      } else {
+        document.getElementById('btn-login').classList.remove('hidden');
+        document.getElementById('user-badge').classList.add('hidden');
+        document.getElementById('btn-admin').classList.add('hidden');
+        document.getElementById('btn-submit').classList.add('hidden');
+        document.getElementById('banned-banner').classList.add('hidden');
+        document.getElementById('comment-login-prompt').classList.remove('hidden');
+        document.getElementById('comment-form').classList.add('hidden');
+      }
+    }
+
+    function signInGoogle() {
+      db.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin } });
+    }
+
+    function signOut() {
+      db.auth.signOut();
+    }
+
+    // NAVIGATION
+    function showView(name) {
+      ['home', 'series', 'reader', 'submit', 'add-chapter', 'admin'].forEach(v => {
+        document.getElementById('view-' + v).classList.add('hidden');
+      });
+      document.getElementById('view-' + name).classList.remove('hidden');
+      window.scrollTo(0, 0);
+      if (name === 'admin') loadAdminDashboard();
+    }
+
+    // IMAGE COMPRESSION (Saves your free 1GB storage!)
+    async function compressImage(file) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const maxW = 1000;
+          const scale = img.width > maxW ? maxW / img.width : 1;
+          canvas.width = img.width * scale;
+          canvas.height = img.height * scale;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          canvas.toBlob(blob => resolve(blob), 'image/webp', 0.8);
+        };
+        img.src = URL.createObjectURL(file);
+      });
+    }
+
+    async function uploadFile(file, folder) {
+      const compressed = await compressImage(file);
+      const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2)}.webp`;
+      const { error } = await db.storage.from('uploads').upload(path, compressed, { contentType: 'image/webp' });
+      if (error) throw error;
+      const { data } = db.storage.from('uploads').getPublicUrl(path);
+      return data.publicUrl;
+    }
+
+    // LOAD & RENDER LIBRARY
+    async function loadSeries() {
+      const { data } = await db.from('series').select('*').order('created_at', { ascending: false });
+      allSeries = data || [];
+      renderSeriesGrid();
+    }
+
+    function filterHome(type) {
+      currentFilter = type;
+      ['all', 'comic', 'novel'].forEach(t => {
+        const el = document.getElementById('tab-' + t);
+ 
