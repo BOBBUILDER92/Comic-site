@@ -378,4 +378,383 @@
       currentFilter = type;
       ['all', 'comic', 'novel'].forEach(t => {
         const el = document.getElementById('tab-' + t);
- 
+          el.className = t === type
+          ? 'px-3 py-1.5 rounded-lg text-sm font-medium bg-indigo-600 text-white'
+          : 'px-3 py-1.5 rounded-lg text-sm font-medium bg-slate-800 text-slate-300';
+      });
+      renderSeriesGrid();
+    }
+
+    function renderSeriesGrid() {
+      const q = document.getElementById('search-input').value.toLowerCase();
+      const filtered = allSeries.filter(s => {
+        if (!s.is_approved && !isAdminUser && s.author_email !== currentUser?.email) return false;
+        if (currentFilter !== 'all' && s.type !== currentFilter) return false;
+        if (q && !s.title.toLowerCase().includes(q) && !(s.genre || '').toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      const grid = document.getElementById('series-grid');
+      if (!filtered.length) {
+        grid.innerHTML = `<p class="text-slate-400 col-span-full text-center py-12">No stories found yet. Sign in to publish the first one!</p>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(s => `
+        <div onclick="openSeries('${s.id}')" class="glass rounded-xl overflow-hidden cursor-pointer hover:border-indigo-500 transition flex flex-col">
+          <div class="aspect-[3/4] bg-slate-900 relative">
+            <img src="${s.cover_url || 'https://placehold.co/300x400/1e293b/94a3b8?text=No+Cover'}" class="w-full h-full object-cover" />
+            <span class="absolute top-2 left-2 text-[10px] font-bold uppercase px-2 py-0.5 rounded ${s.type === 'comic' ? 'bg-indigo-600' : 'bg-emerald-600'}">${s.type}</span>
+            ${!s.is_approved ? `<span class="absolute top-2 right-2 text-[10px] font-bold bg-amber-600 px-2 py-0.5 rounded">Pending</span>` : ''}
+          </div>
+          <div class="p-3 flex-1 flex flex-col justify-between">
+            <div>
+              <h3 class="font-bold text-sm line-clamp-1">${s.title}</h3>
+              <p class="text-xs text-slate-400 mt-0.5">${s.genre || 'General'}</p>
+            </div>
+            <p class="text-[11px] text-slate-500 mt-2">By ${s.author_name || 'Creator'}</p>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // OPEN SERIES
+    async function openSeries(id) {
+      activeSeries = allSeries.find(s => s.id === id);
+      if (!activeSeries) return;
+      showView('series');
+
+      const canAdd = currentUser && !isBannedUser && (isAdminUser || activeSeries.author_email === currentUser.email);
+      document.getElementById('btn-add-chapter').classList.toggle('hidden', !canAdd);
+
+      document.getElementById('series-header').innerHTML = `
+        <img src="${activeSeries.cover_url}" class="w-32 sm:w-40 aspect-[3/4] object-cover rounded-xl mx-auto sm:mx-0" />
+        <div class="flex-1">
+          <div class="flex flex-wrap items-center gap-2 mb-2">
+            <span class="text-xs font-bold uppercase px-2 py-0.5 rounded bg-indigo-600">${activeSeries.type}</span>
+            <span class="text-xs text-slate-400">${activeSeries.genre}</span>
+          </div>
+          <h1 class="text-2xl font-extrabold mb-2">${activeSeries.title}</h1>
+          <p class="text-sm text-slate-300 mb-3">${activeSeries.description || ''}</p>
+          <p class="text-xs text-slate-400">Creator: ${activeSeries.author_name || 'Admin'}</p>
+          ${currentUser ? `<button onclick="reportTarget('series', '${activeSeries.id}')" class="mt-3 text-xs text-rose-400 hover:underline">🚩 Report Series</button>` : ''}
+        </div>
+      `;
+
+      const { data } = await db.from('chapters').select('*').eq('series_id', id).order('chapter_number', { ascending: true });
+      activeChapters = (data || []).filter(c => c.is_approved || isAdminUser || c.author_email === currentUser?.email);
+
+      const list = document.getElementById('chapters-list');
+      if (!activeChapters.length) {
+        list.innerHTML = `<p class="text-sm text-slate-400 glass p-4 rounded-xl">No chapters published yet.</p>`;
+        return;
+      }
+
+      list.innerHTML = activeChapters.map((c, idx) => `
+        <div onclick="openChapter(${idx})" class="glass p-3.5 rounded-xl flex items-center justify-between cursor-pointer hover:border-indigo-500">
+          <div>
+            <span class="font-semibold text-sm">Chapter ${c.chapter_number}: ${c.title || ''}</span>
+            ${!c.is_approved ? `<span class="ml-2 text-[10px] bg-amber-600 px-2 py-0.5 rounded">Pending Approval</span>` : ''}
+          </div>
+          <span class="text-xs text-slate-400">❤️ ${c.likes || 0}</span>
+        </div>
+      `).join('');
+    }
+
+    // OPEN CHAPTER READER
+    async function openChapter(index) {
+      activeChapter = activeChapters[index];
+      if (!activeChapter) return;
+      showView('reader');
+
+      document.getElementById('reader-back-btn').onclick = () => openSeries(activeSeries.id);
+      document.getElementById('reader-title').textContent = `Ch. ${activeChapter.chapter_number} — ${activeChapter.title || ''}`;
+      document.getElementById('reader-likes').textContent = activeChapter.likes || 0;
+
+      const prevBtn = document.getElementById('btn-prev-ch');
+      const nextBtn = document.getElementById('btn-next-ch');
+      prevBtn.disabled = index <= 0;
+      nextBtn.disabled = index >= activeChapters.length - 1;
+      prevBtn.onclick = () => openChapter(index - 1);
+      nextBtn.onclick = () => openChapter(index + 1);
+
+      const comicBox = document.getElementById('comic-pages');
+      const novelBox = document.getElementById('novel-text');
+      const novelControls = document.getElementById('novel-controls');
+
+      if (activeSeries.type === 'comic') {
+        comicBox.classList.remove('hidden');
+        novelBox.classList.add('hidden');
+        novelControls.classList.add('hidden');
+        comicBox.innerHTML = (activeChapter.page_urls || []).map(url => `<img src="${url}" class="w-full block" loading="lazy" />`).join('');
+      } else {
+        comicBox.classList.add('hidden');
+        novelBox.classList.remove('hidden');
+        novelControls.classList.remove('hidden');
+        novelBox.textContent = activeChapter.content_text || '';
+      }
+
+      loadComments();
+    }
+
+    function changeFontSize(delta) {
+      readerFontSize = Math.min(28, Math.max(14, readerFontSize + delta));
+      document.getElementById('novel-text').style.fontSize = readerFontSize + 'px';
+    }
+
+    function toggleReaderTheme() {
+      readerLight = !readerLight;
+      const box = document.getElementById('novel-text');
+      box.className = readerLight
+        ? 'rounded-xl p-6 leading-relaxed whitespace-pre-wrap bg-amber-50 text-slate-900'
+        : 'rounded-xl p-6 leading-relaxed whitespace-pre-wrap bg-slate-900 text-slate-200';
+    }
+
+    async function likeCurrentChapter() {
+      const newLikes = (activeChapter.likes || 0) + 1;
+      activeChapter.likes = newLikes;
+      document.getElementById('reader-likes').textContent = newLikes;
+      await db.from('chapters').update({ likes: newLikes }).eq('id', activeChapter.id);
+    }
+
+    // COMMENTS
+    async function loadComments() {
+      const { data } = await db.from('comments').select('*').eq('chapter_id', activeChapter.id).order('created_at', { ascending: false });
+      const list = document.getElementById('comments-list');
+      if (!data?.length) {
+        list.innerHTML = `<p class="text-xs text-slate-400">No comments yet. Be the first!</p>`;
+        return;
+      }
+
+      list.innerHTML = data.map(c => `
+        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-xs font-bold text-indigo-300">${c.user_name || 'Reader'}</span>
+            <div class="flex items-center gap-2 text-[11px]">
+              ${currentUser ? `<button onclick="reportTarget('comment', '${c.id}')" class="text-slate-400 hover:text-amber-400">Report</button>` : ''}
+              ${(isAdminUser || c.user_email === currentUser?.email) ? `<button onclick="deleteComment('${c.id}')" class="text-rose-400 hover:underline">Delete</button>` : ''}
+              ${isAdminUser ? `<button onclick="banUser('${c.user_email}')" class="text-rose-500 font-bold hover:underline">Block User</button>` : ''}
+            </div>
+          </div>
+          <p class="text-sm text-slate-200">${c.content}</p>
+        </div>
+      `).join('');
+    }
+
+    async function postComment(e) {
+      e.preventDefault();
+      if (!currentUser || isBannedUser) return;
+      const input = document.getElementById('comment-input');
+      const text = input.value.trim();
+      if (!text) return;
+
+      if (containsProhibitedText(text)) {
+        alert('Your comment was blocked by our strict community policy filter. Please keep discussions respectful.');
+        return;
+      }
+
+      await db.from('comments').insert({
+        chapter_id: activeChapter.id,
+        user_email: currentUser.email,
+        user_name: currentUser.user_metadata?.full_name || currentUser.email.split('@')[0],
+        content: text
+      });
+      input.value = '';
+      loadComments();
+    }
+
+    async function deleteComment(id) {
+      await db.from('comments').delete().eq('id', id);
+      loadComments();
+    }
+
+    // SUBMIT SERIES & CHAPTERS
+    async function submitNewSeries(e) {
+      e.preventDefault();
+      const btn = document.getElementById('btn-save-series');
+      btn.disabled = true;
+      btn.textContent = 'Uploading...';
+
+      try {
+        const coverFile = document.getElementById('new-cover').files[0];
+        const coverUrl = await uploadFile(coverFile, 'covers');
+
+        await db.from('series').insert({
+          type: document.getElementById('new-type').value,
+          title: document.getElementById('new-title').value.trim(),
+          genre: document.getElementById('new-genre').value.trim(),
+          description: document.getElementById('new-desc').value.trim(),
+          cover_url: coverUrl,
+          author_email: currentUser.email,
+          author_name: currentUser.user_metadata?.full_name || currentUser.email.split('@')[0],
+          is_approved: isAdminUser
+        });
+
+        alert(isAdminUser ? 'Series published!' : 'Submitted! An admin will review and approve it shortly.');
+        await loadSeries();
+        showView('home');
+      } catch (err) {
+        alert('Upload error: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Submit Series';
+      }
+    }
+
+    function openAddChapterModal() {
+      document.getElementById('ch-series-name').textContent = activeSeries.title;
+      document.getElementById('ch-comic-input').classList.toggle('hidden', activeSeries.type !== 'comic');
+      document.getElementById('ch-novel-input').classList.toggle('hidden', activeSeries.type !== 'novel');
+      showView('add-chapter');
+    }
+
+    async function submitNewChapter(e) {
+      e.preventDefault();
+      const btn = document.getElementById('btn-save-ch');
+      btn.disabled = true;
+      btn.textContent = 'Uploading Chapter...';
+
+      try {
+        let pageUrls = [];
+        let contentText = '';
+
+        if (activeSeries.type === 'comic') {
+          const files = Array.from(document.getElementById('ch-files').files);
+          if (!files.length) throw new Error('Please select at least one page image.');
+          for (const f of files) {
+            pageUrls.push(await uploadFile(f, 'pages'));
+          }
+        } else {
+          contentText = document.getElementById('ch-text').value.trim();
+          if (!contentText) throw new Error('Please write or paste the chapter text.');
+        }
+
+        await db.from('chapters').insert({
+          series_id: activeSeries.id,
+          chapter_number: parseFloat(document.getElementById('ch-num').value),
+          title: document.getElementById('ch-title').value.trim(),
+          page_urls: pageUrls,
+          content_text: contentText,
+          author_email: currentUser.email,
+          is_approved: isAdminUser
+        });
+
+        alert(isAdminUser ? 'Chapter published!' : 'Chapter submitted for Admin approval!');
+        openSeries(activeSeries.id);
+      } catch (err) {
+        alert('Error: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Upload Chapter';
+      }
+    }
+
+    // REPORTING & ADMIN ACTIONS
+    async function reportTarget(type, id) {
+      const reason = prompt('Why are you reporting this? (e.g., Religious/Political hate, Vulgarity, Copyright, 18+)');
+      if (!reason) return;
+      await db.from('reports').insert({
+        reporter_email: currentUser.email,
+        target_type: type,
+        target_id: id,
+        reason: reason
+      });
+      alert('Report sent to Admins. Thank you for keeping the community safe.');
+    }
+
+    async function loadAdminDashboard() {
+      const { data: pSeries } = await db.from('series').select('*').eq('is_approved', false);
+      const { data: pChaps } = await db.from('chapters').select('*, series(title)').eq('is_approved', false);
+
+      const pendingBox = document.getElementById('admin-pending-list');
+      const items = [
+        ...(pSeries || []).map(s => `
+          <div class="bg-slate-900 p-3 rounded-xl flex items-center justify-between gap-2">
+            <div><span class="text-amber-400 font-bold">[NEW ${s.type.toUpperCase()}]</span> ${s.title} <span class="text-xs text-slate-400">by ${s.author_email}</span></div>
+            <div class="flex gap-2">
+              <button onclick="approveItem('series', '${s.id}', true)" class="bg-emerald-600 px-2.5 py-1 rounded text-xs">Approve</button>
+              <button onclick="approveItem('series', '${s.id}', false)" class="bg-rose-600 px-2.5 py-1 rounded text-xs">Reject</button>
+            </div>
+          </div>
+        `),
+        ...(pChaps || []).map(c => `
+          <div class="bg-slate-900 p-3 rounded-xl flex items-center justify-between gap-2">
+            <div><span class="text-indigo-400 font-bold">[CHAPTER]</span> ${c.series?.title} — Ch. ${c.chapter_number} <span class="text-xs text-slate-400">by ${c.author_email}</span></div>
+            <div class="flex gap-2">
+              <button onclick="approveItem('chapters', '${c.id}', true)" class="bg-emerald-600 px-2.5 py-1 rounded text-xs">Approve</button>
+              <button onclick="approveItem('chapters', '${c.id}', false)" class="bg-rose-600 px-2.5 py-1 rounded text-xs">Reject</button>
+            </div>
+          </div>
+        `)
+      ];
+      pendingBox.innerHTML = items.length ? items.join('') : `<p class="text-slate-400 text-xs">No pending approvals right now.</p>`;
+
+      const { data: reps } = await db.from('reports').select('*').eq('status', 'pending');
+      document.getElementById('admin-reports-list').innerHTML = reps?.length
+        ? reps.map(r => `
+          <div class="bg-slate-900 p-3 rounded-xl flex items-center justify-between">
+            <div><span class="text-rose-400 font-bold">[${r.target_type.toUpperCase()}]</span> ${r.reason} <span class="text-xs text-slate-400">(Reported by ${r.reporter_email})</span></div>
+            <button onclick="dismissReport('${r.id}')" class="bg-slate-700 px-2.5 py-1 rounded text-xs">Mark Resolved</button>
+          </div>
+        `).join('')
+        : `<p class="text-slate-400 text-xs">No open reports.</p>`;
+
+      const { data: admins } = await db.from('admins').select('*');
+      document.getElementById('admin-team-list').innerHTML = (admins || []).map(a => `<div class="bg-slate-900 px-3 py-2 rounded">${a.email}</div>`).join('');
+
+      const { data: bans } = await db.from('banned_users').select('*');
+      document.getElementById('admin-banned-list').innerHTML = (bans || []).map(b => `
+        <div class="bg-slate-900 px-3 py-2 rounded flex justify-between">
+          <span>${b.email}</span>
+          <button onclick="unbanUser('${b.email}')" class="text-emerald-400 hover:underline">Unblock</button>
+        </div>
+      `).join('');
+    }
+
+    async function approveItem(table, id, approve) {
+      if (approve) {
+        await db.from(table).update({ is_approved: true }).eq('id', id);
+      } else {
+        await db.from(table).delete().eq('id', id);
+      }
+      await loadSeries();
+      loadAdminDashboard();
+    }
+
+    async function dismissReport(id) {
+      await db.from('reports').update({ status: 'resolved' }).eq('id', id);
+      loadAdminDashboard();
+    }
+
+    async function addAdmin(e) {
+      e.preventDefault();
+      const email = document.getElementById('new-admin-email').value.trim().toLowerCase();
+      await db.from('admins').insert({ email });
+      document.getElementById('new-admin-email').value = '';
+      loadAdminDashboard();
+    }
+
+    async function banUser(email) {
+      if (!confirm(`Permanently block ${email}?`)) return;
+      await db.from('banned_users').upsert({ email, reason: 'Policy violation' });
+      alert(`${email} has been blocked.`);
+    }
+
+    async function banUserManual(e) {
+      e.preventDefault();
+      const email = document.getElementById('ban-email-input').value.trim().toLowerCase();
+      await db.from('banned_users').upsert({ email, reason: 'Admin block' });
+      document.getElementById('ban-email-input').value = '';
+      loadAdminDashboard();
+    }
+
+    async function unbanUser(email) {
+      await db.from('banned_users').delete().eq('email', email);
+      loadAdminDashboard();
+    }
+
+    init();
+  </script>
+</body>
+</html>
+
