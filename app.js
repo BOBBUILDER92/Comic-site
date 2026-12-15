@@ -5,6 +5,7 @@ const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 let currentUser = null, currentPenName = '', isAdminUser = false, isBannedUser = false;
 let allSeries = [], currentFilter = 'all', activeSeries = null, activeChapters = [], activeChapter = null;
 let readerFontSize = 18, readerLight = false;
+let readMode = 'vertical', currentPdf = null, currentPage = 1, totalPages = 0, currentImages = [];
 
 const BANNED_WORDS = ['fuck','shit','bitch','asshole','bastard','slut','whore','porn','xxx','nude','rape','kafir','jihadi','terrorist','chutiya','madarchod','bhenchod','harami','randi'];
 const esc = s => String(s || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
@@ -229,13 +230,14 @@ function toggleBookmark(id) {
   localStorage.setItem('sv_bookmarks', JSON.stringify(b));
   openSeries(id);
 }
- 
+
 function shareCurrent() {
   const url = window.location.href;
   if (navigator.share) navigator.share({ title: activeSeries?.title || 'StoryVerse', url });
   else { navigator.clipboard.writeText(url); alert('Link copied! Share it with your friends.'); }
 }
 
+async function openChapter(index) {
   activeChapter = activeChapters[index];
   if (!activeChapter) return;
   showView('reader');
@@ -256,18 +258,97 @@ function shareCurrent() {
   const comicBox = document.getElementById('comic-pages'), novelBox = document.getElementById('novel-text'), novelCtrls = document.getElementById('novel-controls');
   const pdfUrl = (activeChapter.page_urls || []).find(u => u.toLowerCase().endsWith('.pdf'));
 
+  currentPdf = null; currentImages = []; currentPage = 1;
+
   if (pdfUrl) {
     comicBox.classList.remove('hidden'); novelBox.classList.add('hidden'); novelCtrls.classList.add('hidden');
-    comicBox.innerHTML = `<iframe src="https://docs.google.com/gview?embedded=true&url=${encodeURIComponent(pdfUrl)}" class="w-full h-[75vh] bg-white rounded-xl"></iframe><div class="p-3 text-center bg-slate-900"><a href="${esc(pdfUrl)}" target="_blank" class="text-xs text-indigo-400 underline">Open PDF Fullscreen</a></div>`;
+    comicBox.innerHTML = `<p class="text-center text-slate-400 py-10 text-sm">Loading PDF pages...</p>`;
+    try {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      currentPdf = await pdfjsLib.getDocument(pdfUrl).promise;
+      totalPages = currentPdf.numPages;
+      renderPagesView();
+    } catch (err) {
+      comicBox.innerHTML = `<div class="p-6 text-center"><p class="text-rose-400 text-sm mb-3">Could not load PDF in viewer.</p><a href="${esc(pdfUrl)}" target="_blank" class="bg-indigo-600 text-white px-4 py-2 rounded-lg text-xs">Open PDF Directly</a></div>`;
+    }
   } else if (activeSeries.type === 'comic') {
     comicBox.classList.remove('hidden'); novelBox.classList.add('hidden'); novelCtrls.classList.add('hidden');
-    comicBox.innerHTML = (activeChapter.page_urls || []).map(u => `<img src="${esc(u)}" class="w-full block" loading="lazy" />`).join('');
+    currentImages = activeChapter.page_urls || [];
+    totalPages = currentImages.length;
+    renderPagesView();
   } else {
     comicBox.classList.add('hidden'); novelBox.classList.remove('hidden'); novelCtrls.classList.remove('hidden');
     novelBox.textContent = activeChapter.content_text || '';
   }
-
   loadComments();
+}
+
+function toggleReadMode() {
+  readMode = readMode === 'vertical' ? 'slide' : 'vertical';
+  renderPagesView();
+}
+
+function changeSlidePage(delta) {
+  const next = currentPage + delta;
+  if (next < 1 || next > totalPages) return;
+  currentPage = next;
+  renderPagesView();
+  document.getElementById('comic-pages').scrollIntoView({ behavior: 'smooth' });
+}
+
+async function renderPagesView() {
+  const box = document.getElementById('comic-pages');
+  const toolbar = `
+    <div class="flex items-center justify-between bg-slate-900 p-2.5 border-b border-slate-800">
+      <button onclick="toggleReadMode()" class="bg-indigo-600 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">
+        ${readMode === 'vertical' ? '📱 Switch to Slide Mode' : '📜 Switch to Vertical Scroll'}
+      </button>
+      <span class="text-xs text-slate-400">${readMode === 'slide' ? `Page ${currentPage} / ${totalPages}` : `${totalPages} Pages`}</span>
+    </div>`;
+
+  if (readMode === 'slide') {
+    box.innerHTML = toolbar + `
+      <div id="slide-stage" class="min-h-[60vh] flex items-center justify-center bg-black"></div>
+      <div class="flex items-center justify-between bg-slate-900 p-3 border-t border-slate-800">
+        <button onclick="changeSlidePage(-1)" ${currentPage <= 1 ? 'disabled' : ''} class="bg-slate-800 px-4 py-2 rounded-lg text-xs font-semibold disabled:opacity-40">← Prev Page</button>
+        <span class="text-xs text-slate-300 font-bold">${currentPage} / ${totalPages}</span>
+        <button onclick="changeSlidePage(1)" ${currentPage >= totalPages ? 'disabled' : ''} class="bg-indigo-600 px-4 py-2 rounded-lg text-xs font-semibold disabled:opacity-40">Next Page →</button>
+      </div>`;
+
+    const stage = document.getElementById('slide-stage');
+    let touchX = 0;
+    stage.ontouchstart = e => touchX = e.touches[0].clientX;
+    stage.ontouchend = e => {
+      const diff = touchX - e.changedTouches[0].clientX;
+      if (diff > 50) changeSlidePage(1);
+      else if (diff < -50) changeSlidePage(-1);
+    };
+
+    if (currentPdf) await renderPdfPageTo(currentPage, stage);
+    else stage.innerHTML = `<img src="${esc(currentImages[currentPage - 1])}" class="w-full block" />`;
+  } else {
+    box.innerHTML = toolbar + `<div id="vertical-stage" class="space-y-1 bg-black"></div>`;
+    const stage = document.getElementById('vertical-stage');
+    if (currentPdf) {
+      for (let i = 1; i <= totalPages; i++) {
+        if (readMode !== 'vertical') break;
+        await renderPdfPageTo(i, stage);
+      }
+    } else {
+      stage.innerHTML = currentImages.map(u => `<img src="${esc(u)}" class="w-full block" loading="lazy" />`).join('');
+    }
+  }
+}
+
+async function renderPdfPageTo(num, container) {
+  const page = await currentPdf.getPage(num);
+  const viewport = page.getViewport({ scale: 1.5 });
+  const canvas = document.createElement('canvas');
+  canvas.width = viewport.width;
+  canvas.height = viewport.height;
+  canvas.className = 'w-full h-auto block';
+  container.appendChild(canvas);
+  await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
 }
 function changeFontSize(d) { readerFontSize = Math.min(28, Math.max(14, readerFontSize + d)); document.getElementById('novel-text').style.fontSize = readerFontSize + 'px'; }
 function toggleReaderTheme() {
@@ -456,5 +537,3 @@ async function banUserManual(e) { e.preventDefault(); await db.from('banned_user
 async function unbanUser(email) { await db.from('banned_users').delete().eq('email', email); loadAdminDashboard(); }
 
 init();
-  
-
