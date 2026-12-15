@@ -9,37 +9,31 @@
   <style>
     body { background-color: #0b0f19; color: #e2e8f0; font-family: system-ui, -apple-system, sans-serif; }
     .glass { background: #131a2a; border: 1px solid #1e293b; }
-    .hide-scroll::-webkit-scrollbar { display: none; }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
 
   <!-- TOP NAVBAR -->
   <header class="sticky top-0 z-40 glass border-b border-slate-800 px-4 py-3">
-    <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-4">
-        <button onclick="showView('home')" class="text-xl font-extrabold tracking-tight text-indigo-400 flex items-center gap-2">
-          <span>📖</span> <span id="site-title">StoryVerse</span>
-        </button>
-        <nav class="hidden sm:flex gap-3 text-sm font-medium text-slate-300">
-          <button onclick="filterHome('all')" class="hover:text-white">All</button>
-          <button onclick="filterHome('comic')" class="hover:text-white">Comics</button>
-          <button onclick="filterHome('novel')" class="hover:text-white">Novels</button>
-        </nav>
-      </div>
+    <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      <button onclick="showView('home')" class="text-xl font-extrabold tracking-tight text-indigo-400 flex items-center gap-2">
+        <span>📖</span> <span id="site-title">StoryVerse</span>
+      </button>
 
-      <div class="flex items-center gap-2">
-        <button id="btn-submit" onclick="showView('submit')" class="hidden bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold px-3 py-1.5 rounded-lg">
-          + Submit Story
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btn-submit" onclick="openSeriesForm()" class="hidden bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">
+          + Submit
         </button>
-        <button id="btn-admin" onclick="showView('admin')" class="hidden bg-amber-600 hover:bg-amber-500 text-white text-xs sm:text-sm font-semibold px-3 py-1.5 rounded-lg">
+        <button id="btn-admin" onclick="showView('admin')" class="hidden bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">
           🛡️ Admin
         </button>
-        <button id="btn-login" onclick="signInGoogle()" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-semibold px-3.5 py-1.5 rounded-lg">
+        <button id="btn-login" onclick="signInGoogle()" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-3.5 py-1.5 rounded-lg">
           Sign in with Google
         </button>
         <div id="user-badge" class="hidden flex items-center gap-2 bg-slate-800 px-2.5 py-1 rounded-lg text-xs">
-          <span id="user-name" class="font-medium max-w-[100px] truncate"></span>
+          <button onclick="openPenModal()" title="Change Pen Name" class="font-medium text-indigo-300 hover:underline max-w-[110px] truncate">
+            ✏️ <span id="user-name"></span>
+          </button>
           <button onclick="signOut()" class="text-rose-400 hover:underline">Logout</button>
         </div>
       </div>
@@ -47,8 +41,23 @@
   </header>
 
   <!-- BANNED BANNER -->
-  <div id="banned-banner" class="hidden bg-rose-900/80 border-b border-rose-600 text-rose-100 text-center text-sm py-2 px-4">
+  <div id="banned-banner" class="hidden bg-rose-900/80 border-b border-rose-600 text-rose-100 text-center text-xs py-2 px-4">
     Your account has been restricted from posting or commenting due to policy violations.
+  </div>
+
+  <!-- PEN NAME MODAL -->
+  <div id="pen-modal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+    <div class="glass rounded-2xl p-6 max-w-sm w-full">
+      <h2 class="text-lg font-bold mb-1">Choose Your Pen Name</h2>
+      <p class="text-xs text-slate-400 mb-4">This name will appear on your comments and uploaded stories instead of your Google name.</p>
+      <form onsubmit="savePenName(event)" class="space-y-3">
+        <input id="pen-name-input" type="text" required minlength="2" maxlength="30" placeholder="e.g., MidnightInk" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-sm" />
+        <div class="flex justify-end gap-2">
+          <button id="pen-cancel-btn" type="button" onclick="closePenModal()" class="hidden px-3 py-1.5 text-xs bg-slate-800 rounded-lg">Cancel</button>
+          <button type="submit" class="px-4 py-1.5 text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg">Save Pen Name</button>
+        </div>
+      </form>
+    </div>
   </div>
 
   <!-- MAIN CONTAINER -->
@@ -56,20 +65,28 @@
 
     <!-- 1. HOME VIEW -->
     <section id="view-home">
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
-        <div class="flex gap-2">
-          <button onclick="filterHome('all')" class="px-3 py-1.5 rounded-lg text-sm font-medium bg-indigo-600 text-white" id="tab-all">All</button>
-          <button onclick="filterHome('comic')" class="px-3 py-1.5 rounded-lg text-sm font-medium bg-slate-800 text-slate-300" id="tab-comic">Comics</button>
-          <button onclick="filterHome('novel')" class="px-3 py-1.5 rounded-lg text-sm font-medium bg-slate-800 text-slate-300" id="tab-novel">Novels</button>
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-5">
+        <div class="flex flex-wrap gap-2">
+          <button onclick="filterHome('all')" id="tab-all" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white">All</button>
+          <button onclick="filterHome('comic')" id="tab-comic" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300">Comics</button>
+          <button onclick="filterHome('novel')" id="tab-novel" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300">Novels</button>
+          <button onclick="filterHome('saved')" id="tab-saved" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300">🔖 Saved</button>
+          <button onclick="filterHome('mine')" id="tab-mine" class="hidden px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-300">✍️ My Works</button>
         </div>
-        <input id="search-input" oninput="renderSeriesGrid()" type="text" placeholder="Search title or genre..." class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-sm w-full sm:w-64 focus:outline-none focus:border-indigo-500" />
+        <div class="flex gap-2">
+          <input id="search-input" oninput="renderSeriesGrid()" type="text" placeholder="Search title, genre, author..." class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs flex-1 sm:w-56 focus:outline-none focus:border-indigo-500" />
+          <select id="sort-select" onchange="renderSeriesGrid()" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 text-xs">
+            <option value="newest">Newest</option>
+            <option value="az">A–Z</option>
+          </select>
+        </div>
       </div>
 
-      <!-- Future Ad / Support Placeholder (Hidden until you want it) -->
+      <!-- Future Monetization / Support Slot -->
       <div id="future-monetization-slot" class="hidden mb-6 p-4 rounded-xl border border-dashed border-slate-700 text-center text-xs text-slate-500"></div>
 
       <div id="series-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
-        <p class="text-slate-400 col-span-full text-center py-12">Loading library...</p>
+        <p class="text-slate-400 col-span-full text-center py-12 text-sm">Loading library...</p>
       </div>
     </section>
 
@@ -79,14 +96,14 @@
       <div id="series-header" class="glass rounded-2xl p-5 flex flex-col sm:flex-row gap-5 mb-6"></div>
       <div class="flex items-center justify-between mb-3">
         <h3 class="text-lg font-bold">Chapters</h3>
-        <button id="btn-add-chapter" onclick="openAddChapterModal()" class="hidden bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">+ Add Chapter</button>
+        <button id="btn-add-chapter" onclick="openChapterForm()" class="hidden bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">+ Add Chapter</button>
       </div>
       <div id="chapters-list" class="space-y-2"></div>
     </section>
 
     <!-- 3. CHAPTER READER VIEW -->
     <section id="view-reader" class="hidden max-w-3xl mx-auto">
-      <div class="flex items-center justify-between gap-2 mb-4">
+      <div class="flex items-center justify-between gap-2 mb-3">
         <button id="reader-back-btn" class="text-sm text-indigo-400 hover:underline">← Back to Series</button>
         <div id="novel-controls" class="hidden flex items-center gap-2 text-xs">
           <button onclick="changeFontSize(-2)" class="bg-slate-800 px-2.5 py-1 rounded">A-</button>
@@ -95,24 +112,24 @@
         </div>
       </div>
 
-      <h2 id="reader-title" class="text-xl sm:text-2xl font-bold mb-4"></h2>
+      <h2 id="reader-title" class="text-xl sm:text-2xl font-bold mb-1"></h2>
+      <p id="reader-meta" class="text-xs text-slate-400 mb-4"></p>
 
-      <!-- Comic Pages Container -->
       <div id="comic-pages" class="space-y-1 bg-black rounded-xl overflow-hidden"></div>
-
-      <!-- Novel Text Container -->
       <div id="novel-text" class="hidden rounded-xl p-6 leading-relaxed whitespace-pre-wrap bg-slate-900 text-slate-200" style="font-size: 18px;"></div>
 
-      <!-- Prev / Next & Like -->
       <div class="flex items-center justify-between my-6 glass p-3 rounded-xl">
-        <button id="btn-prev-ch" class="px-3 py-1.5 bg-slate-800 rounded-lg text-sm disabled:opacity-40">← Previous</button>
-        <button onclick="likeCurrentChapter()" class="px-4 py-1.5 bg-pink-600/20 border border-pink-500/40 text-pink-300 rounded-lg text-sm font-semibold">
-          ❤️ Like (<span id="reader-likes">0</span>)
-        </button>
-        <button id="btn-next-ch" class="px-3 py-1.5 bg-slate-800 rounded-lg text-sm disabled:opacity-40">Next →</button>
+        <button id="btn-prev-ch" class="px-3 py-1.5 bg-slate-800 rounded-lg text-xs font-semibold disabled:opacity-40">← Prev</button>
+        <div class="flex gap-2">
+          <button onclick="likeCurrentChapter()" class="px-3.5 py-1.5 bg-pink-600/20 border border-pink-500/40 text-pink-300 rounded-lg text-xs font-semibold">
+            ❤️ <span id="reader-likes">0</span>
+          </button>
+          <button onclick="shareCurrent()" class="px-3 py-1.5 bg-slate-800 rounded-lg text-xs font-semibold">🔗 Share</button>
+        </div>
+        <button id="btn-next-ch" class="px-3 py-1.5 bg-slate-800 rounded-lg text-xs font-semibold disabled:opacity-40">Next →</button>
       </div>
 
-      <!-- COMMENTS SECTION -->
+      <!-- COMMENTS -->
       <div class="glass rounded-2xl p-5 mt-6">
         <h3 class="text-lg font-bold mb-2">Reader Comments</h3>
         <div class="bg-amber-950/50 border border-amber-700/50 rounded-lg p-3 text-xs text-amber-200 mb-4">
@@ -120,14 +137,14 @@
         </div>
 
         <div id="comment-login-prompt" class="text-center py-4 bg-slate-900/60 rounded-xl mb-4">
-          <p class="text-sm text-slate-300 mb-2">Sign in with Google to join the discussion.</p>
+          <p class="text-sm text-slate-300 mb-2">Sign in with Google to comment with your Pen Name.</p>
           <button onclick="signInGoogle()" class="bg-indigo-600 text-white text-xs font-semibold px-4 py-2 rounded-lg">Sign in with Google</button>
         </div>
 
         <form id="comment-form" onsubmit="postComment(event)" class="hidden mb-5">
           <textarea id="comment-input" rows="3" required placeholder="Write a respectful comment..." class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-sm focus:outline-none focus:border-indigo-500"></textarea>
           <div class="flex justify-end mt-2">
-            <button type="submit" class="bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold px-4 py-2 rounded-lg">Post Comment</button>
+            <button type="submit" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-4 py-2 rounded-lg">Post Comment</button>
           </div>
         </form>
 
@@ -135,19 +152,30 @@
       </div>
     </section>
 
-    <!-- 4. SUBMIT NEW SERIES / CHAPTER VIEW -->
+    <!-- 4. CREATE / EDIT SERIES VIEW -->
     <section id="view-submit" class="hidden max-w-xl mx-auto glass rounded-2xl p-6">
       <button onclick="showView('home')" class="text-sm text-indigo-400 hover:underline mb-3 inline-block">← Cancel</button>
-      <h2 class="text-xl font-bold mb-1">Publish New Comic or Novel</h2>
+      <h2 id="submit-heading" class="text-xl font-bold mb-1">Publish New Comic or Novel</h2>
       <p class="text-xs text-slate-400 mb-4">Community submissions are reviewed by an Admin before going live.</p>
 
-      <form onsubmit="submitNewSeries(event)" class="space-y-4">
-        <div>
-          <label class="block text-xs font-semibold mb-1">Type</label>
-          <select id="new-type" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-sm">
-            <option value="comic">Comic (Images)</option>
-            <option value="novel">Novel (Text)</option>
-          </select>
+      <form onsubmit="saveSeries(event)" class="space-y-4">
+        <input type="hidden" id="edit-series-id" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold mb-1">Type</label>
+            <select id="new-type" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-sm">
+              <option value="comic">Comic</option>
+              <option value="novel">Novel</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold mb-1">Status</label>
+            <select id="new-status" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-sm">
+              <option value="Ongoing">Ongoing</option>
+              <option value="Completed">Completed</option>
+              <option value="Hiatus">Hiatus</option>
+            </select>
+          </div>
         </div>
         <div>
           <label class="block text-xs font-semibold mb-1">Title</label>
@@ -162,23 +190,24 @@
           <textarea id="new-desc" rows="3" required class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-sm"></textarea>
         </div>
         <div>
-          <label class="block text-xs font-semibold mb-1">Cover Image</label>
-          <input id="new-cover" required type="file" accept="image/*" class="w-full text-xs text-slate-300" />
+          <label class="block text-xs font-semibold mb-1">Cover Image <span id="cover-opt-note" class="text-slate-400 font-normal"></span></label>
+          <input id="new-cover" type="file" accept="image/*" class="w-full text-xs text-slate-300" />
         </div>
         <label class="flex items-start gap-2 text-xs text-slate-300 bg-slate-900 p-3 rounded-lg">
-          <input type="checkbox" required class="mt-0.5" />
-          <span>I confirm this is original content I have rights to share, contains zero 18+/NSFW material, and follows all community rules.</span>
+          <input id="series-policy-check" type="checkbox" required class="mt-0.5" />
+          <span>I confirm this is original content, contains zero 18+/NSFW or pirated material, and follows all community rules.</span>
         </label>
-        <button id="btn-save-series" type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-2.5 rounded-lg text-sm">Submit Series</button>
+        <button id="btn-save-series" type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-2.5 rounded-lg text-sm">Save Series</button>
       </form>
     </section>
 
-    <!-- 5. ADD CHAPTER VIEW -->
+    <!-- 5. CREATE / EDIT CHAPTER VIEW -->
     <section id="view-add-chapter" class="hidden max-w-xl mx-auto glass rounded-2xl p-6">
-      <button onclick="showView('series')" class="text-sm text-indigo-400 hover:underline mb-3 inline-block">← Back</button>
-      <h2 class="text-xl font-bold mb-4">Upload Chapter to <span id="ch-series-name" class="text-indigo-400"></span></h2>
+      <button onclick="openSeries(activeSeries.id)" class="text-sm text-indigo-400 hover:underline mb-3 inline-block">← Back</button>
+      <h2 id="ch-form-heading" class="text-xl font-bold mb-4">Upload Chapter to <span id="ch-series-name" class="text-indigo-400"></span></h2>
 
-      <form onsubmit="submitNewChapter(event)" class="space-y-4">
+      <form onsubmit="saveChapter(event)" class="space-y-4">
+        <input type="hidden" id="edit-ch-id" />
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-semibold mb-1">Chapter Number</label>
@@ -191,22 +220,27 @@
         </div>
 
         <div id="ch-comic-input">
-          <label class="block text-xs font-semibold mb-1">Select Comic Pages (in order)</label>
+          <label class="block text-xs font-semibold mb-1">Upload Comic Pages (Images in order)</label>
           <input id="ch-files" type="file" accept="image/*" multiple class="w-full text-xs text-slate-300" />
-          <p class="text-[11px] text-slate-400 mt-1">Images are automatically compressed to save storage.</p>
         </div>
 
         <div id="ch-novel-input" class="hidden">
-          <label class="block text-xs font-semibold mb-1">Chapter Text</label>
-          <textarea id="ch-text" rows="10" placeholder="Paste or write your novel chapter here..." class="w-full bg-slate-900 border border-slate-700 rounded-lg p-3 text-sm"></textarea>
+          <label class="block text-xs font-semibold mb-1">Write / Paste Novel Text</label>
+          <textarea id="ch-text" rows="10" placeholder="Write or paste your chapter here..." class="w-full bg-slate-900 border border-slate-700 rounded-lg p-3 text-sm"></textarea>
+        </div>
+
+        <div class="pt-3 border-t border-slate-800">
+          <label class="block text-xs font-semibold mb-1 text-emerald-400">OR Upload Chapter as PDF (Works for Comics & Novels)</label>
+          <input id="ch-pdf" type="file" accept="application/pdf" class="w-full text-xs text-slate-300" />
+          <p class="text-[11px] text-slate-400 mt-1">When editing, leave file pickers empty to keep your existing pages/PDF.</p>
         </div>
 
         <label class="flex items-start gap-2 text-xs text-slate-300 bg-slate-900 p-3 rounded-lg">
-          <input type="checkbox" required class="mt-0.5" />
+          <input id="ch-policy-check" type="checkbox" required class="mt-0.5" />
           <span>I confirm this chapter contains no copyrighted piracy or 18+ content.</span>
         </label>
 
-        <button id="btn-save-ch" type="submit" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-semibold py-2.5 rounded-lg text-sm">Upload Chapter</button>
+        <button id="btn-save-ch" type="submit" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-semibold py-2.5 rounded-lg text-sm">Save Chapter</button>
       </form>
     </section>
 
@@ -217,25 +251,27 @@
         <button onclick="showView('home')" class="text-sm text-slate-400 hover:text-white">Exit Admin</button>
       </div>
 
-      <!-- Pending Approvals -->
       <div class="glass rounded-2xl p-5">
         <h3 class="font-bold text-lg mb-3">⏳ Pending Content Approvals</h3>
         <div id="admin-pending-list" class="space-y-3 text-sm"></div>
       </div>
 
-      <!-- User Reports -->
       <div class="glass rounded-2xl p-5">
         <h3 class="font-bold text-lg mb-3">🚩 User Reports</h3>
         <div id="admin-reports-list" class="space-y-3 text-sm"></div>
       </div>
 
-      <!-- Manage Co-Admin & Banned Users -->
+      <div class="glass rounded-2xl p-5">
+        <h3 class="font-bold text-lg mb-3">📚 Manage All Series (Edit / Delete)</h3>
+        <div id="admin-all-series" class="space-y-2 text-sm max-h-80 overflow-y-auto"></div>
+      </div>
+
       <div class="grid md:grid-cols-2 gap-6">
         <div class="glass rounded-2xl p-5">
           <h3 class="font-bold text-lg mb-2">👑 Admins Team</h3>
           <form onsubmit="addAdmin(event)" class="flex gap-2 mb-3">
             <input id="new-admin-email" type="email" required placeholder="coadmin@gmail.com" class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-sm" />
-            <button type="submit" class="bg-amber-600 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">Add Admin</button>
+            <button type="submit" class="bg-amber-600 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">Add</button>
           </form>
           <div id="admin-team-list" class="space-y-2 text-xs"></div>
         </div>
@@ -253,508 +289,10 @@
 
   </main>
 
-  <footer class="border-t border-slate-800 py-6 text-center text-xs text-slate-500">
-    All stories belong to their respective creators. Strict zero-tolerance policy for hate speech, religious/political attacks, vulgarity, and 18+ content.
+  <footer class="border-t border-slate-800 py-6 text-center text-xs text-slate-500 px-4">
+    All stories belong to their creators. Zero-tolerance policy for religious/political attacks, hate speech, vulgarity, piracy, and 18+ content.
   </footer>
 
-  <script>
-    // SUPABASE CONNECTION
-    const SUPABASE_URL = 'https://gylrkzmikhyvqlpfnkux.supabase.co';
-    const SUPABASE_KEY = 'sb_publishable_hTpxjUKxVgglof5aWocZZQ_xZxuVFPR';
-    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-
-    let currentUser = null;
-    let isAdminUser = false;
-    let isBannedUser = false;
-    let allSeries = [];
-    let currentFilter = 'all';
-    let activeSeries = null;
-    let activeChapters = [];
-    let activeChapter = null;
-    let readerFontSize = 18;
-    let readerLight = false;
-
-    // Profanity & Hate Filter
-    const BANNED_WORDS = ['fuck', 'shit', 'bitch', 'asshole', 'bastard', 'slut', 'whore', 'porn', 'xxx', 'nude', 'rape', 'kafir', 'jihadi', 'terrorist', 'chutiya', 'madarchod', 'bhenchod', 'harami', 'randi'];
-
-    function containsProhibitedText(text) {
-      const lower = text.toLowerCase();
-      return BANNED_WORDS.some(w => new RegExp(`\\b${w}\\b`, 'i').test(lower));
-    }
-
-    // AUTH INIT
-    async function init() {
-      const { data: { session } } = await db.auth.getSession();
-      await handleUserChange(session?.user || null);
-      db.auth.onAuthStateChange((_event, session) => handleUserChange(session?.user || null));
-      await loadSeries();
-    }
-
-    async function handleUserChange(user) {
-      currentUser = user;
-      isAdminUser = false;
-      isBannedUser = false;
-
-      if (user) {
-        document.getElementById('btn-login').classList.add('hidden');
-        document.getElementById('user-badge').classList.remove('hidden');
-        document.getElementById('user-name').textContent = user.user_metadata?.full_name || user.email;
-
-        const { data: adminRow } = await db.from('admins').select('email').eq('email', user.email).maybeSingle();
-        if (adminRow) isAdminUser = true;
-
-        const { data: banRow } = await db.from('banned_users').select('email').eq('email', user.email).maybeSingle();
-        if (banRow) isBannedUser = true;
-
-        document.getElementById('btn-admin').classList.toggle('hidden', !isAdminUser);
-        document.getElementById('btn-submit').classList.toggle('hidden', isBannedUser);
-        document.getElementById('banned-banner').classList.toggle('hidden', !isBannedUser);
-        document.getElementById('comment-login-prompt').classList.add('hidden');
-        document.getElementById('comment-form').classList.toggle('hidden', isBannedUser);
-      } else {
-        document.getElementById('btn-login').classList.remove('hidden');
-        document.getElementById('user-badge').classList.add('hidden');
-        document.getElementById('btn-admin').classList.add('hidden');
-        document.getElementById('btn-submit').classList.add('hidden');
-        document.getElementById('banned-banner').classList.add('hidden');
-        document.getElementById('comment-login-prompt').classList.remove('hidden');
-        document.getElementById('comment-form').classList.add('hidden');
-      }
-    }
-
-    function signInGoogle() {
-      db.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin } });
-    }
-
-    function signOut() {
-      db.auth.signOut();
-    }
-
-    // NAVIGATION
-    function showView(name) {
-      ['home', 'series', 'reader', 'submit', 'add-chapter', 'admin'].forEach(v => {
-        document.getElementById('view-' + v).classList.add('hidden');
-      });
-      document.getElementById('view-' + name).classList.remove('hidden');
-      window.scrollTo(0, 0);
-      if (name === 'admin') loadAdminDashboard();
-    }
-
-    // IMAGE COMPRESSION (Saves your free 1GB storage!)
-    async function compressImage(file) {
-      return new Promise((resolve) => {
-        const img = new Image();
-        img.onload = () => {
-          const canvas = document.createElement('canvas');
-          const maxW = 1000;
-          const scale = img.width > maxW ? maxW / img.width : 1;
-          canvas.width = img.width * scale;
-          canvas.height = img.height * scale;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          canvas.toBlob(blob => resolve(blob), 'image/webp', 0.8);
-        };
-        img.src = URL.createObjectURL(file);
-      });
-    }
-
-    async function uploadFile(file, folder) {
-      const compressed = await compressImage(file);
-      const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2)}.webp`;
-      const { error } = await db.storage.from('uploads').upload(path, compressed, { contentType: 'image/webp' });
-      if (error) throw error;
-      const { data } = db.storage.from('uploads').getPublicUrl(path);
-      return data.publicUrl;
-    }
-
-    // LOAD & RENDER LIBRARY
-    async function loadSeries() {
-      const { data } = await db.from('series').select('*').order('created_at', { ascending: false });
-      allSeries = data || [];
-      renderSeriesGrid();
-    }
-
-    function filterHome(type) {
-      currentFilter = type;
-      ['all', 'comic', 'novel'].forEach(t => {
-        const el = document.getElementById('tab-' + t);
-          el.className = t === type
-          ? 'px-3 py-1.5 rounded-lg text-sm font-medium bg-indigo-600 text-white'
-          : 'px-3 py-1.5 rounded-lg text-sm font-medium bg-slate-800 text-slate-300';
-      });
-      renderSeriesGrid();
-    }
-
-    function renderSeriesGrid() {
-      const q = document.getElementById('search-input').value.toLowerCase();
-      const filtered = allSeries.filter(s => {
-        if (!s.is_approved && !isAdminUser && s.author_email !== currentUser?.email) return false;
-        if (currentFilter !== 'all' && s.type !== currentFilter) return false;
-        if (q && !s.title.toLowerCase().includes(q) && !(s.genre || '').toLowerCase().includes(q)) return false;
-        return true;
-      });
-
-      const grid = document.getElementById('series-grid');
-      if (!filtered.length) {
-        grid.innerHTML = `<p class="text-slate-400 col-span-full text-center py-12">No stories found yet. Sign in to publish the first one!</p>`;
-        return;
-      }
-
-      grid.innerHTML = filtered.map(s => `
-        <div onclick="openSeries('${s.id}')" class="glass rounded-xl overflow-hidden cursor-pointer hover:border-indigo-500 transition flex flex-col">
-          <div class="aspect-[3/4] bg-slate-900 relative">
-            <img src="${s.cover_url || 'https://placehold.co/300x400/1e293b/94a3b8?text=No+Cover'}" class="w-full h-full object-cover" />
-            <span class="absolute top-2 left-2 text-[10px] font-bold uppercase px-2 py-0.5 rounded ${s.type === 'comic' ? 'bg-indigo-600' : 'bg-emerald-600'}">${s.type}</span>
-            ${!s.is_approved ? `<span class="absolute top-2 right-2 text-[10px] font-bold bg-amber-600 px-2 py-0.5 rounded">Pending</span>` : ''}
-          </div>
-          <div class="p-3 flex-1 flex flex-col justify-between">
-            <div>
-              <h3 class="font-bold text-sm line-clamp-1">${s.title}</h3>
-              <p class="text-xs text-slate-400 mt-0.5">${s.genre || 'General'}</p>
-            </div>
-            <p class="text-[11px] text-slate-500 mt-2">By ${s.author_name || 'Creator'}</p>
-          </div>
-        </div>
-      `).join('');
-    }
-
-    // OPEN SERIES
-    async function openSeries(id) {
-      activeSeries = allSeries.find(s => s.id === id);
-      if (!activeSeries) return;
-      showView('series');
-
-      const canAdd = currentUser && !isBannedUser && (isAdminUser || activeSeries.author_email === currentUser.email);
-      document.getElementById('btn-add-chapter').classList.toggle('hidden', !canAdd);
-
-      document.getElementById('series-header').innerHTML = `
-        <img src="${activeSeries.cover_url}" class="w-32 sm:w-40 aspect-[3/4] object-cover rounded-xl mx-auto sm:mx-0" />
-        <div class="flex-1">
-          <div class="flex flex-wrap items-center gap-2 mb-2">
-            <span class="text-xs font-bold uppercase px-2 py-0.5 rounded bg-indigo-600">${activeSeries.type}</span>
-            <span class="text-xs text-slate-400">${activeSeries.genre}</span>
-          </div>
-          <h1 class="text-2xl font-extrabold mb-2">${activeSeries.title}</h1>
-          <p class="text-sm text-slate-300 mb-3">${activeSeries.description || ''}</p>
-          <p class="text-xs text-slate-400">Creator: ${activeSeries.author_name || 'Admin'}</p>
-          ${currentUser ? `<button onclick="reportTarget('series', '${activeSeries.id}')" class="mt-3 text-xs text-rose-400 hover:underline">🚩 Report Series</button>` : ''}
-        </div>
-      `;
-
-      const { data } = await db.from('chapters').select('*').eq('series_id', id).order('chapter_number', { ascending: true });
-      activeChapters = (data || []).filter(c => c.is_approved || isAdminUser || c.author_email === currentUser?.email);
-
-      const list = document.getElementById('chapters-list');
-      if (!activeChapters.length) {
-        list.innerHTML = `<p class="text-sm text-slate-400 glass p-4 rounded-xl">No chapters published yet.</p>`;
-        return;
-      }
-
-      list.innerHTML = activeChapters.map((c, idx) => `
-        <div onclick="openChapter(${idx})" class="glass p-3.5 rounded-xl flex items-center justify-between cursor-pointer hover:border-indigo-500">
-          <div>
-            <span class="font-semibold text-sm">Chapter ${c.chapter_number}: ${c.title || ''}</span>
-            ${!c.is_approved ? `<span class="ml-2 text-[10px] bg-amber-600 px-2 py-0.5 rounded">Pending Approval</span>` : ''}
-          </div>
-          <span class="text-xs text-slate-400">❤️ ${c.likes || 0}</span>
-        </div>
-      `).join('');
-    }
-
-    // OPEN CHAPTER READER
-    async function openChapter(index) {
-      activeChapter = activeChapters[index];
-      if (!activeChapter) return;
-      showView('reader');
-
-      document.getElementById('reader-back-btn').onclick = () => openSeries(activeSeries.id);
-      document.getElementById('reader-title').textContent = `Ch. ${activeChapter.chapter_number} — ${activeChapter.title || ''}`;
-      document.getElementById('reader-likes').textContent = activeChapter.likes || 0;
-
-      const prevBtn = document.getElementById('btn-prev-ch');
-      const nextBtn = document.getElementById('btn-next-ch');
-      prevBtn.disabled = index <= 0;
-      nextBtn.disabled = index >= activeChapters.length - 1;
-      prevBtn.onclick = () => openChapter(index - 1);
-      nextBtn.onclick = () => openChapter(index + 1);
-
-      const comicBox = document.getElementById('comic-pages');
-      const novelBox = document.getElementById('novel-text');
-      const novelControls = document.getElementById('novel-controls');
-
-      if (activeSeries.type === 'comic') {
-        comicBox.classList.remove('hidden');
-        novelBox.classList.add('hidden');
-        novelControls.classList.add('hidden');
-        comicBox.innerHTML = (activeChapter.page_urls || []).map(url => `<img src="${url}" class="w-full block" loading="lazy" />`).join('');
-      } else {
-        comicBox.classList.add('hidden');
-        novelBox.classList.remove('hidden');
-        novelControls.classList.remove('hidden');
-        novelBox.textContent = activeChapter.content_text || '';
-      }
-
-      loadComments();
-    }
-
-    function changeFontSize(delta) {
-      readerFontSize = Math.min(28, Math.max(14, readerFontSize + delta));
-      document.getElementById('novel-text').style.fontSize = readerFontSize + 'px';
-    }
-
-    function toggleReaderTheme() {
-      readerLight = !readerLight;
-      const box = document.getElementById('novel-text');
-      box.className = readerLight
-        ? 'rounded-xl p-6 leading-relaxed whitespace-pre-wrap bg-amber-50 text-slate-900'
-        : 'rounded-xl p-6 leading-relaxed whitespace-pre-wrap bg-slate-900 text-slate-200';
-    }
-
-    async function likeCurrentChapter() {
-      const newLikes = (activeChapter.likes || 0) + 1;
-      activeChapter.likes = newLikes;
-      document.getElementById('reader-likes').textContent = newLikes;
-      await db.from('chapters').update({ likes: newLikes }).eq('id', activeChapter.id);
-    }
-
-    // COMMENTS
-    async function loadComments() {
-      const { data } = await db.from('comments').select('*').eq('chapter_id', activeChapter.id).order('created_at', { ascending: false });
-      const list = document.getElementById('comments-list');
-      if (!data?.length) {
-        list.innerHTML = `<p class="text-xs text-slate-400">No comments yet. Be the first!</p>`;
-        return;
-      }
-
-      list.innerHTML = data.map(c => `
-        <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3">
-          <div class="flex items-center justify-between mb-1">
-            <span class="text-xs font-bold text-indigo-300">${c.user_name || 'Reader'}</span>
-            <div class="flex items-center gap-2 text-[11px]">
-              ${currentUser ? `<button onclick="reportTarget('comment', '${c.id}')" class="text-slate-400 hover:text-amber-400">Report</button>` : ''}
-              ${(isAdminUser || c.user_email === currentUser?.email) ? `<button onclick="deleteComment('${c.id}')" class="text-rose-400 hover:underline">Delete</button>` : ''}
-              ${isAdminUser ? `<button onclick="banUser('${c.user_email}')" class="text-rose-500 font-bold hover:underline">Block User</button>` : ''}
-            </div>
-          </div>
-          <p class="text-sm text-slate-200">${c.content}</p>
-        </div>
-      `).join('');
-    }
-
-    async function postComment(e) {
-      e.preventDefault();
-      if (!currentUser || isBannedUser) return;
-      const input = document.getElementById('comment-input');
-      const text = input.value.trim();
-      if (!text) return;
-
-      if (containsProhibitedText(text)) {
-        alert('Your comment was blocked by our strict community policy filter. Please keep discussions respectful.');
-        return;
-      }
-
-      await db.from('comments').insert({
-        chapter_id: activeChapter.id,
-        user_email: currentUser.email,
-        user_name: currentUser.user_metadata?.full_name || currentUser.email.split('@')[0],
-        content: text
-      });
-      input.value = '';
-      loadComments();
-    }
-
-    async function deleteComment(id) {
-      await db.from('comments').delete().eq('id', id);
-      loadComments();
-    }
-
-    // SUBMIT SERIES & CHAPTERS
-    async function submitNewSeries(e) {
-      e.preventDefault();
-      const btn = document.getElementById('btn-save-series');
-      btn.disabled = true;
-      btn.textContent = 'Uploading...';
-
-      try {
-        const coverFile = document.getElementById('new-cover').files[0];
-        const coverUrl = await uploadFile(coverFile, 'covers');
-
-        await db.from('series').insert({
-          type: document.getElementById('new-type').value,
-          title: document.getElementById('new-title').value.trim(),
-          genre: document.getElementById('new-genre').value.trim(),
-          description: document.getElementById('new-desc').value.trim(),
-          cover_url: coverUrl,
-          author_email: currentUser.email,
-          author_name: currentUser.user_metadata?.full_name || currentUser.email.split('@')[0],
-          is_approved: isAdminUser
-        });
-
-        alert(isAdminUser ? 'Series published!' : 'Submitted! An admin will review and approve it shortly.');
-        await loadSeries();
-        showView('home');
-      } catch (err) {
-        alert('Upload error: ' + err.message);
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Submit Series';
-      }
-    }
-
-    function openAddChapterModal() {
-      document.getElementById('ch-series-name').textContent = activeSeries.title;
-      document.getElementById('ch-comic-input').classList.toggle('hidden', activeSeries.type !== 'comic');
-      document.getElementById('ch-novel-input').classList.toggle('hidden', activeSeries.type !== 'novel');
-      showView('add-chapter');
-    }
-
-    async function submitNewChapter(e) {
-      e.preventDefault();
-      const btn = document.getElementById('btn-save-ch');
-      btn.disabled = true;
-      btn.textContent = 'Uploading Chapter...';
-
-      try {
-        let pageUrls = [];
-        let contentText = '';
-
-        if (activeSeries.type === 'comic') {
-          const files = Array.from(document.getElementById('ch-files').files);
-          if (!files.length) throw new Error('Please select at least one page image.');
-          for (const f of files) {
-            pageUrls.push(await uploadFile(f, 'pages'));
-          }
-        } else {
-          contentText = document.getElementById('ch-text').value.trim();
-          if (!contentText) throw new Error('Please write or paste the chapter text.');
-        }
-
-        await db.from('chapters').insert({
-          series_id: activeSeries.id,
-          chapter_number: parseFloat(document.getElementById('ch-num').value),
-          title: document.getElementById('ch-title').value.trim(),
-          page_urls: pageUrls,
-          content_text: contentText,
-          author_email: currentUser.email,
-          is_approved: isAdminUser
-        });
-
-        alert(isAdminUser ? 'Chapter published!' : 'Chapter submitted for Admin approval!');
-        openSeries(activeSeries.id);
-      } catch (err) {
-        alert('Error: ' + err.message);
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Upload Chapter';
-      }
-    }
-
-    // REPORTING & ADMIN ACTIONS
-    async function reportTarget(type, id) {
-      const reason = prompt('Why are you reporting this? (e.g., Religious/Political hate, Vulgarity, Copyright, 18+)');
-      if (!reason) return;
-      await db.from('reports').insert({
-        reporter_email: currentUser.email,
-        target_type: type,
-        target_id: id,
-        reason: reason
-      });
-      alert('Report sent to Admins. Thank you for keeping the community safe.');
-    }
-
-    async function loadAdminDashboard() {
-      const { data: pSeries } = await db.from('series').select('*').eq('is_approved', false);
-      const { data: pChaps } = await db.from('chapters').select('*, series(title)').eq('is_approved', false);
-
-      const pendingBox = document.getElementById('admin-pending-list');
-      const items = [
-        ...(pSeries || []).map(s => `
-          <div class="bg-slate-900 p-3 rounded-xl flex items-center justify-between gap-2">
-            <div><span class="text-amber-400 font-bold">[NEW ${s.type.toUpperCase()}]</span> ${s.title} <span class="text-xs text-slate-400">by ${s.author_email}</span></div>
-            <div class="flex gap-2">
-              <button onclick="approveItem('series', '${s.id}', true)" class="bg-emerald-600 px-2.5 py-1 rounded text-xs">Approve</button>
-              <button onclick="approveItem('series', '${s.id}', false)" class="bg-rose-600 px-2.5 py-1 rounded text-xs">Reject</button>
-            </div>
-          </div>
-        `),
-        ...(pChaps || []).map(c => `
-          <div class="bg-slate-900 p-3 rounded-xl flex items-center justify-between gap-2">
-            <div><span class="text-indigo-400 font-bold">[CHAPTER]</span> ${c.series?.title} — Ch. ${c.chapter_number} <span class="text-xs text-slate-400">by ${c.author_email}</span></div>
-            <div class="flex gap-2">
-              <button onclick="approveItem('chapters', '${c.id}', true)" class="bg-emerald-600 px-2.5 py-1 rounded text-xs">Approve</button>
-              <button onclick="approveItem('chapters', '${c.id}', false)" class="bg-rose-600 px-2.5 py-1 rounded text-xs">Reject</button>
-            </div>
-          </div>
-        `)
-      ];
-      pendingBox.innerHTML = items.length ? items.join('') : `<p class="text-slate-400 text-xs">No pending approvals right now.</p>`;
-
-      const { data: reps } = await db.from('reports').select('*').eq('status', 'pending');
-      document.getElementById('admin-reports-list').innerHTML = reps?.length
-        ? reps.map(r => `
-          <div class="bg-slate-900 p-3 rounded-xl flex items-center justify-between">
-            <div><span class="text-rose-400 font-bold">[${r.target_type.toUpperCase()}]</span> ${r.reason} <span class="text-xs text-slate-400">(Reported by ${r.reporter_email})</span></div>
-            <button onclick="dismissReport('${r.id}')" class="bg-slate-700 px-2.5 py-1 rounded text-xs">Mark Resolved</button>
-          </div>
-        `).join('')
-        : `<p class="text-slate-400 text-xs">No open reports.</p>`;
-
-      const { data: admins } = await db.from('admins').select('*');
-      document.getElementById('admin-team-list').innerHTML = (admins || []).map(a => `<div class="bg-slate-900 px-3 py-2 rounded">${a.email}</div>`).join('');
-
-      const { data: bans } = await db.from('banned_users').select('*');
-      document.getElementById('admin-banned-list').innerHTML = (bans || []).map(b => `
-        <div class="bg-slate-900 px-3 py-2 rounded flex justify-between">
-          <span>${b.email}</span>
-          <button onclick="unbanUser('${b.email}')" class="text-emerald-400 hover:underline">Unblock</button>
-        </div>
-      `).join('');
-    }
-
-    async function approveItem(table, id, approve) {
-      if (approve) {
-        await db.from(table).update({ is_approved: true }).eq('id', id);
-      } else {
-        await db.from(table).delete().eq('id', id);
-      }
-      await loadSeries();
-      loadAdminDashboard();
-    }
-
-    async function dismissReport(id) {
-      await db.from('reports').update({ status: 'resolved' }).eq('id', id);
-      loadAdminDashboard();
-    }
-
-    async function addAdmin(e) {
-      e.preventDefault();
-      const email = document.getElementById('new-admin-email').value.trim().toLowerCase();
-      await db.from('admins').insert({ email });
-      document.getElementById('new-admin-email').value = '';
-      loadAdminDashboard();
-    }
-
-    async function banUser(email) {
-      if (!confirm(`Permanently block ${email}?`)) return;
-      await db.from('banned_users').upsert({ email, reason: 'Policy violation' });
-      alert(`${email} has been blocked.`);
-    }
-
-    async function banUserManual(e) {
-      e.preventDefault();
-      const email = document.getElementById('ban-email-input').value.trim().toLowerCase();
-      await db.from('banned_users').upsert({ email, reason: 'Admin block' });
-      document.getElementById('ban-email-input').value = '';
-      loadAdminDashboard();
-    }
-
-    async function unbanUser(email) {
-      await db.from('banned_users').delete().eq('email', email);
-      loadAdminDashboard();
-    }
-
-    init();
-  </script>
+  <script src="app.js"></script>
 </body>
 </html>
-
