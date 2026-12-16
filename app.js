@@ -244,7 +244,14 @@ async function openChapter(index) {
 
   const lr = getLastRead(); lr[activeSeries.id] = activeChapter.chapter_number;
   localStorage.setItem('sv_last_read', JSON.stringify(lr));
-  db.rpc('increment_views', { ch_id: activeChapter.id });
+  const viewedKey = 'sv_viewed_' + activeChapter.id;
+if (!sessionStorage.getItem(viewedKey)) {
+  sessionStorage.setItem(viewedKey, '1');
+  db.rpc('increment_views', { ch_id: activeChapter.id }).then(({ data }) => {
+    if (typeof data === 'number') activeChapter.views = data;
+  });
+}
+
 
   document.getElementById('reader-back-btn').onclick = () => openSeries(activeSeries.id);
   document.getElementById('reader-title').textContent = `Ch. ${activeChapter.chapter_number} — ${activeChapter.title || ''}`;
@@ -357,9 +364,21 @@ function toggleReaderTheme() {
 }
 
 async function likeCurrentChapter() {
-  const { data } = await db.rpc('increment_likes', { ch_id: activeChapter.id });
-  if (data !== null) { activeChapter.likes = data; document.getElementById('reader-likes').textContent = data; }
+  const liked = JSON.parse(localStorage.getItem('sv_liked') || '[]');
+  const alreadyLiked = liked.includes(activeChapter.id);
+  const delta = alreadyLiked ? -1 : 1;
+
+  const { data, error } = await db.rpc('increment_likes', { ch_id: activeChapter.id, delta });
+  if (error) return alert('Could not update like: ' + error.message);
+
+  const updated = alreadyLiked ? liked.filter(id => id !== activeChapter.id) : [...liked, activeChapter.id];
+  localStorage.setItem('sv_liked', JSON.stringify(updated));
+  if (typeof data === 'number') {
+    activeChapter.likes = data;
+    document.getElementById('reader-likes').textContent = data;
+  }
 }
+
 
 async function loadComments() {
   const { data } = await db.from('comments').select('*').eq('chapter_id', activeChapter.id).order('created_at', { ascending: false });
